@@ -1,4 +1,4 @@
-// Integer Myers search with a packed flat trace. Positions denote the last consumed line.
+// Integer Myers search with a packed flat trace. Positions denote the number of consumed old lines.
 // Reuse capacity across cases; every reachable cell is overwritten before use.
 let workspace = new Int32Array(4096);
 function middle(a, b, start, n, m) {
@@ -10,7 +10,7 @@ function middle(a, b, start, n, m) {
   bb.set(b.subarray(start, start + m));
   bb[m] = -2147483648;
   let trace = workspace;
-  trace[0] = -1; // Prefix trimming guarantees the initial snake is empty.
+  trace[0] = 0; // Prefix trimming guarantees the initial snake is empty.
   let depth = 0, diagonal = 0;
   search: for (let d = 1; d <= n + m; d++) {
     const row = (d * (d + 1) / 2) | 0, prev = (d * (d - 1) / 2) | 0;
@@ -20,34 +20,31 @@ function middle(a, b, start, n, m) {
       trace = workspace = grown;
     }
     // The two outer diagonals have only one possible predecessor.
-    let x = trace[prev];
-    if (x !== -2 && x + d < m) {
-      let y = x + d;
-      while (aa[x + 1] === bb[y + 1]) { x++; y++; }
-      trace[row] = x;
-      if (x === n - 1 && y === m - 1) { depth = d; diagonal = -d; break search; }
-    } else trace[row] = -2;
+    let u = trace[prev];
+    if (u !== -1 && u + d <= m) {
+      while (aa[u] === bb[u + d]) { u++; }
+      trace[row] = u;
+      if (u === n && u + d === m) { depth = d; diagonal = -d; break search; }
+    } else trace[row] = -1;
     let left = trace[prev];
     for (let j = 1, k = 2 - d; j < d; j++, k += 2) {
       const right = trace[prev + j];
-      const del = left !== -2 && left + 1 < n ? left + 1 : -2;
-      const ins = right !== -2 && right - k < m ? right : -2;
+      const del = left !== -1 && left < n ? left + 1 : -1;
+      const ins = right !== -1 && right - k <= m ? right : -1;
       left = right;
-      let x = del >= ins ? del : ins;
-      if (x === -2) { trace[row + j] = -2; continue; }
-      let y = x - k;
-      while (aa[x + 1] === bb[y + 1]) { x++; y++; }
-      trace[row + j] = x;
-      if (x === n - 1 && y === m - 1) { depth = d; diagonal = k; break search; }
+      let u = del >= ins ? del : ins;
+      if (u === -1) { trace[row + j] = -1; continue; }
+      while (aa[u] === bb[u - k]) { u++; }
+      trace[row + j] = u;
+      if (u === n && u - k === m) { depth = d; diagonal = k; break search; }
     }
-    x = trace[prev + d - 1];
-    if (x !== -2 && x + 1 < n) {
-      x++;
-      let y = x - d;
-      while (aa[x + 1] === bb[y + 1]) { x++; y++; }
-      trace[row + d] = x;
-      if (x === n - 1 && y === m - 1) { depth = d; diagonal = d; break search; }
-    } else trace[row + d] = -2;
+    u = trace[prev + d - 1];
+    if (u !== -1 && u < n) {
+      u++;
+      while (aa[u] === bb[u - d]) { u++; }
+      trace[row + d] = u;
+      if (u === n && u - d === m) { depth = d; diagonal = d; break search; }
+    } else trace[row + d] = -1;
   }
   const backwards = [];
   const append = (kind, count) => {
@@ -58,10 +55,10 @@ function middle(a, b, start, n, m) {
   };
   for (let d = depth, k = diagonal; d > 0; d--) {
     const prev = d * (d - 1) / 2;
-    const left = k > -d ? trace[prev + (k + d) / 2 - 1] : -2;
-    const right = k < d ? trace[prev + (k + d) / 2] : -2;
-    const del = left !== -2 && left + 1 < n ? left + 1 : -2;
-    const ins = right !== -2 && right - k < m ? right : -2;
+    const left = k > -d ? trace[prev + (k + d) / 2 - 1] : -1;
+    const right = k < d ? trace[prev + (k + d) / 2] : -1;
+    const del = left !== -1 && left < n ? left + 1 : -1;
+    const ins = right !== -1 && right - k <= m ? right : -1;
     const removing = del >= ins;
     append(0, trace[d * (d + 1) / 2 + (k + d) / 2] - (removing ? del : ins));
     append(removing ? 1 : 2, 1);
